@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#efe6d4" />
+  <meta name="description" content="倒水排序：把相同颜色的水倒进同一只瓶子。" />
+  <title>倒水排序</title>
+  <style>
+:root {
+  --bg0: #f4ead8;
+  --bg1: #e7d5b8;
+  --ink: #2b2824;
+  --ink-soft: #5c564e;
+  --line: rgba(43, 40, 36, 0.12);
+  --teal: #2a6f6a;
+  --teal-dark: #1f5551;
+  --teal-soft: #e4f0ee;
+  --clay: #c45c3e;
+  --card: #fffaf3;
+  --glass: rgba(90, 110, 120, 0.48);
+  --shadow: 0 10px 28px rgba(80, 50, 20, 0.12);
+  --bottle-w: 52px;
+  --bottle-h: 168px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(1200px 600px at 50% -10%, #fff6e8 0%, transparent 60%),
+    linear-gradient(180deg, var(--bg0), var(--bg1) 70%);
+  color: var(--ink);
+  font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei",
+    system-ui, -apple-system, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+
+body {
+  min-height: 100dvh;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+#app {
+  max-width: 480px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: calc(18px + var(--safe-top)) 18px calc(20px + var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.topbar h1 {
+  margin: 0;
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.level-chip {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 250, 243, 0.8);
+  border: 1px solid var(--line);
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+}
+
+.toolbar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 999px;
+  padding: 11px 12px;
+  font-size: 0.98rem;
+  font-weight: 600;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 1px 2px rgba(80, 50, 20, 0.05);
+  transition: transform 0.12s ease, background 0.12s ease, opacity 0.12s ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.btn-primary {
+  background: var(--teal);
+  border-color: var(--teal-dark);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(42, 111, 106, 0.25);
+}
+
+.btn-primary:active:not(:disabled) {
+  background: var(--teal-dark);
+}
+
+.btn-ghost {
+  background: transparent;
+  box-shadow: none;
+}
+
+.hint {
+  margin: 2px 0 8px;
+  min-height: 1.3em;
+  text-align: center;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.hint[hidden] {
+  display: none;
+}
+
+.board-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 0 12px;
+}
+
+.board {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 18px 16px;
+  width: 100%;
+  max-width: 420px;
+}
+
+.board.crowded {
+  --bottle-w: 46px;
+  --bottle-h: 152px;
+  gap: 16px 11px;
+}
+
+.bottle-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.bottle {
+  width: var(--bottle-w);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transform: translateY(0);
+  transition: transform 0.18s ease;
+}
+
+.bottle.selected {
+  transform: translateY(-12px);
+}
+
+.bottle-lip {
+  width: 72%;
+  height: 7px;
+  background: linear-gradient(180deg, #f7fafc, #cfd8de);
+  border: 2px solid var(--glass);
+  border-bottom: none;
+  border-radius: 4px 4px 0 0;
+}
+
+.bottle-neck {
+  width: 40%;
+  height: 16px;
+  background: linear-gradient(90deg, rgba(180, 190, 198, 0.35), rgba(255, 255, 255, 0.5) 45%, rgba(180, 190, 198, 0.22));
+  border-left: 2px solid var(--glass);
+  border-right: 2px solid var(--glass);
+}
+
+.bottle-body {
+  position: relative;
+  width: 100%;
+  height: var(--bottle-h);
+  border: 2px solid var(--glass);
+  border-top-color: rgba(90, 110, 120, 0.28);
+  border-radius: 8px 8px 26px 26px;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.06) 38%, rgba(190, 205, 215, 0.1));
+  overflow: hidden;
+  box-shadow:
+    inset 0 -8px 10px rgba(255, 255, 255, 0.18),
+    0 8px 14px rgba(80, 50, 20, 0.08);
+}
+
+.bottle.selected .bottle-body {
+  box-shadow:
+    inset 0 -8px 10px rgba(255, 255, 255, 0.18),
+    0 12px 18px rgba(42, 111, 106, 0.22),
+    0 0 0 3px rgba(42, 111, 106, 0.28);
+}
+
+.bottle-guides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: repeating-linear-gradient(
+    to top,
+    transparent 0,
+    transparent calc(25% - 1px),
+    rgba(80, 90, 100, 0.08) calc(25% - 1px),
+    rgba(80, 90, 100, 0.08) 25%
+  );
+}
+
+.layers {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  z-index: 0;
+}
+
+.layer {
+  height: 25%;
+  flex: 0 0 25%;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+  transition: flex-basis 0.3s ease, height 0.3s ease, opacity 0.3s ease;
+}
+
+.layer.entering {
+  height: 0;
+  flex-basis: 0;
+  opacity: 0.85;
+}
+
+.layer.entering.in {
+  height: 25%;
+  flex-basis: 25%;
+  opacity: 1;
+}
+
+.layer.leaving {
+  height: 25%;
+  flex-basis: 25%;
+}
+
+.layer.leaving.out {
+  height: 0;
+  flex-basis: 0;
+  opacity: 0.7;
+}
+
+.bottle-shine {
+  position: absolute;
+  left: 6px;
+  top: 10%;
+  width: 9px;
+  height: 68%;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.08));
+  pointer-events: none;
+  z-index: 2;
+}
+
+.bottle-wrap.shake {
+  animation: shake 0.34s ease;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(3px); }
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(40, 30, 20, 0.38);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  z-index: 20;
+  backdrop-filter: blur(4px);
+}
+
+.overlay.hidden {
+  display: none;
+}
+
+.modal {
+  width: min(360px, 100%);
+  background: var(--card);
+  border-radius: 22px;
+  padding: 28px 22px 22px;
+  text-align: center;
+  box-shadow: var(--shadow);
+  animation: pop 0.28s ease;
+}
+
+.modal-wide {
+  width: min(420px, 100%);
+}
+
+@keyframes pop {
+  from { transform: scale(0.94); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.modal h2 {
+  margin: 0 0 8px;
+  font-size: 1.45rem;
+}
+
+.modal p {
+  margin: 0 0 20px;
+  color: var(--ink-soft);
+}
+
+.modal .btn {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  margin: 16px 0 8px;
+}
+
+.lvl {
+  appearance: none;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #fff;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--ink);
+  padding: 0;
+  transition: transform 0.12s ease;
+}
+
+.lvl:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.lvl.done {
+  background: var(--teal-soft);
+  border-color: rgba(42, 111, 106, 0.3);
+  color: var(--teal-dark);
+}
+
+.lvl.current {
+  background: var(--teal);
+  border-color: var(--teal-dark);
+  color: #fff;
+  box-shadow: 0 0 0 3px rgba(42, 111, 106, 0.2);
+}
+
+.lvl.locked {
+  background: rgba(255, 255, 255, 0.45);
+  color: #b0aaa3;
+  cursor: default;
+}
+
+@media (max-width: 360px) {
+  :root {
+    --bottle-w: 46px;
+    --bottle-h: 152px;
+  }
+  .board.crowded {
+    --bottle-w: 42px;
+    --bottle-h: 140px;
+  }
+  .level-grid {
+    gap: 6px;
+  }
+}
+
+@media (min-height: 780px) {
+  :root {
+    --bottle-h: 184px;
+  }
+  .board.crowded {
+    --bottle-h: 166px;
+  }
+}
+
+</style>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <h1>倒水排序</h1>
+      <div class="level-chip" id="levelLabel">第 1 关</div>
+    </header>
+
+    <div class="toolbar">
+      <button type="button" class="btn" id="btnUndo" disabled>撤销</button>
+      <button type="button" class="btn" id="btnRestart">重开</button>
+      <button type="button" class="btn" id="btnLevels">关卡</button>
+    </div>
+
+    <p class="hint" id="hint" hidden></p>
+
+    <div class="board-wrap">
+      <div class="board" id="board" aria-label="瓶子"></div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="winOverlay" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+    <div class="modal">
+      <h2 id="winTitle">过关了！</h2>
+      <p id="winText">第 1 关完成</p>
+      <button type="button" class="btn btn-primary" id="btnNext">下一关</button>
+      <button type="button" class="btn btn-ghost" id="btnWinLevels">关卡</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="levelsOverlay" role="dialog" aria-modal="true" aria-labelledby="levelsTitle">
+    <div class="modal modal-wide">
+      <h2 id="levelsTitle">选择关卡</h2>
+      <div class="level-grid" id="levelGrid"></div>
+      <button type="button" class="btn btn-ghost" id="btnBack">返回</button>
+    </div>
+  </div>
+
+  <script>
+/**
+ * Shared Water Sort rules. Works in the browser and in Node.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory();
+  } else {
+    root.WaterSortLogic = factory();
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  const CAPACITY = 4;
+
+  function cloneBottles(bottles) {
+    return bottles.map(function (b) {
+      return b.slice();
+    });
+  }
+
+  function topColor(bottle) {
+    if (!bottle.length) return null;
+    return bottle[bottle.length - 1];
+  }
+
+  function topRun(bottle) {
+    if (!bottle.length) return 0;
+    const color = bottle[bottle.length - 1];
+    let n = 0;
+    for (let i = bottle.length - 1; i >= 0 && bottle[i] === color; i--) n++;
+    return n;
+  }
+
+  function space(bottle, capacity) {
+    return capacity - bottle.length;
+  }
+
+  function isComplete(bottle, capacity) {
+    if (bottle.length !== capacity) return false;
+    const c = bottle[0];
+    for (let i = 1; i < bottle.length; i++) {
+      if (bottle[i] !== c) return false;
+    }
+    return true;
+  }
+
+  function canPour(from, to, capacity) {
+    if (!from.length) return false;
+    if (to.length >= capacity) return false;
+    if (!to.length) return true;
+    return topColor(from) === topColor(to);
+  }
+
+  function pourAmount(from, to, capacity) {
+    if (!canPour(from, to, capacity)) return 0;
+    return Math.min(topRun(from), space(to, capacity));
+  }
+
+  /**
+   * Apply a pour in place. Returns the number of units moved (0 if illegal).
+   */
+  function pourInPlace(from, to, capacity) {
+    const n = pourAmount(from, to, capacity);
+    if (!n) return 0;
+    const color = topColor(from);
+    from.length -= n;
+    for (let i = 0; i < n; i++) to.push(color);
+    return n;
+  }
+
+  /**
+   * Immutable pour. Returns a new bottles array, or null if illegal.
+   */
+  function pour(bottles, i, j, capacity) {
+    if (i === j || i < 0 || j < 0 || i >= bottles.length || j >= bottles.length) {
+      return null;
+    }
+    if (!canPour(bottles[i], bottles[j], capacity)) return null;
+    const next = cloneBottles(bottles);
+    pourInPlace(next[i], next[j], capacity);
+    return next;
+  }
+
+  function isWon(bottles, capacity) {
+    for (let i = 0; i < bottles.length; i++) {
+      const b = bottles[i];
+      if (!b.length) continue;
+      if (!isComplete(b, capacity)) return false;
+    }
+    return true;
+  }
+
+  function colorCount(bottles) {
+    const counts = Object.create(null);
+    for (let i = 0; i < bottles.length; i++) {
+      const b = bottles[i];
+      for (let j = 0; j < b.length; j++) {
+        const c = b[j];
+        counts[c] = (counts[c] || 0) + 1;
+      }
+    }
+    return counts;
+  }
+
+  /**
+   * A level is well-formed if every color appears exactly `capacity` times
+   * and no bottle is over-filled.
+   */
+  function isWellFormed(bottles, capacity) {
+    for (let i = 0; i < bottles.length; i++) {
+      if (bottles[i].length > capacity) return false;
+    }
+    const counts = colorCount(bottles);
+    const colors = Object.keys(counts);
+    if (!colors.length) return false;
+    for (let i = 0; i < colors.length; i++) {
+      if (counts[colors[i]] !== capacity) return false;
+    }
+    return true;
+  }
+
+  function stateKey(bottles) {
+    const parts = new Array(bottles.length);
+    for (let i = 0; i < bottles.length; i++) {
+      const b = bottles[i];
+      parts[i] = b.length ? b.join(",") : "";
+    }
+    parts.sort();
+    return parts.join("|");
+  }
+
+  function isSettled(bottle, capacity) {
+    return !bottle.length || isComplete(bottle, capacity);
+  }
+
+  return {
+    CAPACITY: CAPACITY,
+    cloneBottles: cloneBottles,
+    topColor: topColor,
+    topRun: topRun,
+    space: space,
+    isComplete: isComplete,
+    isSettled: isSettled,
+    canPour: canPour,
+    pourAmount: pourAmount,
+    pourInPlace: pourInPlace,
+    pour: pour,
+    isWon: isWon,
+    colorCount: colorCount,
+    isWellFormed: isWellFormed,
+    stateKey: stateKey,
+  };
+});
+
+</script>
+  <script>
+/**
+ * 30 Water Sort levels. Each bottle is bottom-to-top; 0 empty slots are implicit.
+ * Color ids are integers starting at 1. Capacity is 4.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory();
+  } else {
+    var data = factory();
+    root.WATER_SORT_LEVELS = data.LEVELS;
+    root.WATER_SORT_CAPACITY = data.CAPACITY;
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  var CAPACITY = 4;
+  var LEVELS = [
+    { bottles: [[1, 1, 1], [2, 2, 2, 2], [1], []] },
+    { bottles: [[1, 1, 2, 2], [2, 2, 1, 1], [], []] },
+    { bottles: [[1, 1, 1, 2], [2, 2, 2, 3], [3, 3, 3, 1], [], []] },
+    { bottles: [[1, 1, 2, 2], [2, 3, 3, 3], [1, 1, 2, 3], [], []] },
+    { bottles: [[1, 2, 2, 1], [2, 3, 3, 2], [3, 1, 1, 3], [], []] },
+    { bottles: [[1, 2, 3, 1], [2, 3, 1, 2], [3, 1, 2, 3], [], []] },
+    { bottles: [[1, 1, 1, 2], [2, 2, 2, 3], [3, 3, 3, 4], [4, 4, 4, 1], [], []] },
+    { bottles: [[1, 1, 2, 2], [3, 3, 4, 4], [1, 1, 3, 3], [2, 2, 4, 4], [], []] },
+    { bottles: [[4, 3, 4, 2], [1, 1, 3, 4], [1, 4, 2, 2], [1, 2, 3, 3], [], []] },
+    { bottles: [[4, 4, 3, 4], [2, 1, 1, 4], [3, 1, 2, 3], [3, 2, 2, 1], [], []] },
+    { bottles: [[1, 4, 3, 2], [4, 3, 3, 1], [4, 2, 1, 4], [2, 1, 2, 3], [], []] },
+    { bottles: [[4, 2, 5, 2], [5, 2, 5, 2], [1, 3, 4, 1], [1, 4, 5, 4], [3, 3, 3, 1], [], []] },
+    { bottles: [[1, 4, 1, 5], [3, 4, 3, 4], [1, 3, 5, 1], [2, 4, 3, 5], [2, 5, 2, 2], [], []] },
+    { bottles: [[1, 3, 5, 2], [4, 4, 3, 4], [5, 2, 1, 3], [4, 2, 1, 2], [3, 1, 5, 5], [], []] },
+    { bottles: [[5, 3, 2, 5], [2, 3, 4, 1], [1, 5, 5, 3], [2, 1, 2, 4], [1, 4, 3, 4], [], []] },
+    { bottles: [[3, 4, 6, 6], [4, 5, 2, 2], [3, 3, 2, 4], [5, 2, 4, 1], [6, 5, 1, 3], [1, 5, 1, 6], [], []] },
+    { bottles: [[3, 5, 5, 4], [2, 3, 4, 3], [3, 6, 2, 1], [6, 1, 5, 1], [2, 1, 5, 6], [6, 4, 4, 2], [], []] },
+    { bottles: [[1, 2, 5, 1], [5, 4, 5, 3], [2, 6, 3, 4], [2, 1, 6, 6], [3, 1, 6, 3], [4, 2, 4, 5], [], []] },
+    { bottles: [[1, 6, 2, 4], [3, 4, 4, 2], [5, 2, 6, 3], [1, 3, 4, 1], [2, 6, 1, 5], [3, 5, 6, 5], [], []] },
+    { bottles: [[7, 6, 6, 3], [7, 1, 2, 7], [7, 2, 3, 6], [3, 1, 2, 1], [4, 5, 5, 4], [2, 5, 5, 1], [4, 3, 6, 4], [], []] },
+    { bottles: [[4, 6, 2, 7], [6, 7, 6, 3], [1, 5, 7, 4], [2, 3, 4, 3], [1, 7, 1, 5], [5, 2, 3, 1], [2, 5, 6, 4], [], []] },
+    { bottles: [[1, 3, 6, 4], [7, 7, 5, 7], [4, 3, 1, 6], [6, 2, 2, 4], [5, 5, 1, 5], [6, 2, 7, 3], [1, 3, 2, 4], [], []] },
+    { bottles: [[2, 6, 6, 1], [6, 3, 2, 2], [2, 5, 5, 4], [7, 1, 4, 4], [5, 3, 7, 1], [5, 7, 7, 3], [4, 3, 1, 6], [], []] },
+    { bottles: [[2, 2, 8, 5], [7, 3, 2, 4], [4, 5, 7, 3], [6, 2, 8, 8], [7, 5, 3, 7], [8, 6, 1, 1], [1, 1, 3, 6], [4, 6, 4, 5], [], []] },
+    { bottles: [[1, 7, 8, 1], [5, 4, 1, 2], [3, 6, 4, 2], [7, 2, 5, 2], [3, 3, 7, 8], [1, 4, 3, 4], [8, 5, 6, 5], [7, 6, 8, 6], [], []] },
+    { bottles: [[2, 5, 1, 8], [1, 2, 3, 7], [5, 4, 7, 6], [6, 4, 5, 1], [6, 2, 8, 8], [2, 5, 7, 4], [3, 4, 1, 6], [7, 3, 8, 3], [], []] },
+    { bottles: [[6, 7, 8, 1], [3, 7, 8, 5], [3, 1, 6, 6], [5, 3, 2, 2], [3, 6, 2, 4], [7, 8, 2, 4], [1, 1, 4, 4], [5, 5, 8, 7], [], []] },
+    { bottles: [[3, 6, 4, 3], [6, 1, 5, 8], [7, 2, 7, 3], [3, 8, 9, 4], [7, 8, 1, 4], [2, 9, 8, 5], [6, 2, 4, 6], [5, 1, 5, 7], [2, 9, 1, 9], [], []] },
+    { bottles: [[5, 2, 2, 9], [3, 3, 8, 4], [7, 8, 4, 1], [6, 5, 5, 1], [1, 5, 3, 2], [6, 3, 7, 9], [9, 6, 4, 6], [9, 7, 7, 8], [4, 8, 2, 1], [], []] },
+    { bottles: [[6, 3, 5, 4], [7, 7, 4, 1], [10, 5, 9, 10], [8, 7, 3, 9], [8, 2, 5, 10], [6, 10, 8, 4], [4, 2, 2, 5], [2, 3, 6, 1], [9, 1, 7, 9], [3, 8, 6, 1], [], []] }
+  ];
+  return { LEVELS: LEVELS, CAPACITY: CAPACITY };
+});
+
+</script>
+  <script>
+(function () {
+  "use strict";
+
+  const logic = window.WaterSortLogic;
+  const LEVELS = window.WATER_SORT_LEVELS;
+  const CAPACITY = window.WATER_SORT_CAPACITY || 4;
+  const STORAGE_KEY = "water-sort-progress-v1";
+  const ANIM_MS = 320;
+
+  const COLORS = {
+    1: "#E53935",
+    2: "#1E88E5",
+    3: "#43A047",
+    4: "#FDD835",
+    5: "#8E24AA",
+    6: "#FB8C00",
+    7: "#00ACC1",
+    8: "#EC407A",
+    9: "#6D4C41",
+    10: "#3949AB",
+  };
+
+  const HINTS = {
+    0: "点击瓶子，再点另一个瓶子倒水",
+    1: "空瓶子可以先用来腾出空间",
+    2: "只能倒在相同颜色或空瓶上",
+  };
+
+  const els = {
+    board: document.getElementById("board"),
+    hint: document.getElementById("hint"),
+    levelLabel: document.getElementById("levelLabel"),
+    btnUndo: document.getElementById("btnUndo"),
+    btnRestart: document.getElementById("btnRestart"),
+    btnLevels: document.getElementById("btnLevels"),
+    winOverlay: document.getElementById("winOverlay"),
+    winTitle: document.getElementById("winTitle"),
+    winText: document.getElementById("winText"),
+    btnNext: document.getElementById("btnNext"),
+    btnWinLevels: document.getElementById("btnWinLevels"),
+    levelsOverlay: document.getElementById("levelsOverlay"),
+    levelGrid: document.getElementById("levelGrid"),
+    btnBack: document.getElementById("btnBack"),
+  };
+
+  let levelIndex = 0;
+  let initial = [];
+  let bottles = [];
+  let selected = null;
+  let undoStack = [];
+  let animating = false;
+  let won = false;
+  let progress = { completed: [], current: 0 };
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return { completed: [], current: 0 };
+      const data = JSON.parse(raw);
+      const completed = Array.isArray(data.completed)
+        ? data.completed.filter(function (n) {
+            return Number.isInteger(n) && n >= 1 && n <= LEVELS.length;
+          })
+        : [];
+      let current = Number.isInteger(data.current) ? data.current : 0;
+      if (current < 0 || current >= LEVELS.length) current = 0;
+      return { completed: completed, current: current };
+    } catch (err) {
+      return { completed: [], current: 0 };
+    }
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          completed: progress.completed,
+          current: progress.current,
+        })
+      );
+    } catch (err) {
+      /* private mode or blocked storage: progress just won't persist */
+    }
+  }
+
+  function isCompleted(levelNo) {
+    return progress.completed.indexOf(levelNo) !== -1;
+  }
+
+  function isUnlocked(levelNo) {
+    return levelNo === 1 || isCompleted(levelNo - 1);
+  }
+
+  function markCompleted(levelNo) {
+    if (!isCompleted(levelNo)) {
+      progress.completed.push(levelNo);
+      progress.completed.sort(function (a, b) {
+        return a - b;
+      });
+    }
+  }
+
+  function startLevel(index, opts) {
+    opts = opts || {};
+    levelIndex = index;
+    initial = logic.cloneBottles(LEVELS[index].bottles);
+    bottles = logic.cloneBottles(initial);
+    selected = null;
+    undoStack = [];
+    animating = false;
+    won = false;
+    progress.current = index;
+    if (!opts.skipSave) saveProgress();
+    hideOverlay(els.winOverlay);
+    if (!opts.keepLevels) hideOverlay(els.levelsOverlay);
+    renderAll();
+  }
+
+  function hideOverlay(el) {
+    el.classList.add("hidden");
+  }
+
+  function showOverlay(el) {
+    el.classList.remove("hidden");
+  }
+
+  function renderAll(anim) {
+    els.levelLabel.textContent = "第 " + (levelIndex + 1) + " 关";
+    const hint = HINTS[levelIndex];
+    if (hint) {
+      els.hint.hidden = false;
+      els.hint.textContent = hint;
+    } else {
+      els.hint.hidden = true;
+      els.hint.textContent = "";
+    }
+    els.btnUndo.disabled = undoStack.length === 0 || animating || won;
+    renderBoard(anim);
+  }
+
+  function renderBoard(anim) {
+    const n = bottles.length;
+    els.board.classList.toggle("crowded", n >= 10);
+    els.board.setAttribute("data-count", String(n));
+    els.board.innerHTML = "";
+
+    for (let i = 0; i < n; i++) {
+      const wrap = document.createElement("div");
+      wrap.className = "bottle-wrap";
+      wrap.dataset.index = String(i);
+
+      const layers = bottles[i].slice();
+      let leaving = 0;
+      if (anim && i === anim.from) {
+        for (let k = 0; k < anim.amount; k++) layers.push(anim.color);
+        leaving = anim.amount;
+      }
+
+      const bottle = document.createElement("div");
+      bottle.className = "bottle" + (selected === i ? " selected" : "");
+      bottle.setAttribute("role", "button");
+      bottle.setAttribute("tabindex", "0");
+      bottle.setAttribute("aria-label", bottleLabel(layers, i));
+
+      const lip = document.createElement("div");
+      lip.className = "bottle-lip";
+      const neck = document.createElement("div");
+      neck.className = "bottle-neck";
+      const body = document.createElement("div");
+      body.className = "bottle-body";
+
+      const guides = document.createElement("div");
+      guides.className = "bottle-guides";
+
+      const stack = document.createElement("div");
+      stack.className = "layers";
+
+      const enteringFrom = anim && i === anim.to ? layers.length - anim.amount : -1;
+      for (let j = 0; j < layers.length; j++) {
+        const layer = document.createElement("div");
+        layer.className = "layer";
+        layer.style.background = COLORS[layers[j]] || "#888";
+        if (leaving && j >= layers.length - leaving) layer.classList.add("leaving");
+        if (enteringFrom >= 0 && j >= enteringFrom) layer.classList.add("entering");
+        stack.appendChild(layer);
+      }
+
+      const shine = document.createElement("div");
+      shine.className = "bottle-shine";
+
+      body.appendChild(guides);
+      body.appendChild(stack);
+      body.appendChild(shine);
+      bottle.appendChild(lip);
+      bottle.appendChild(neck);
+      bottle.appendChild(body);
+      wrap.appendChild(bottle);
+      els.board.appendChild(wrap);
+
+      bottle.addEventListener("click", onBottleClick.bind(null, i));
+      bottle.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          onBottleClick(i);
+        }
+      });
+    }
+
+    if (anim) {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          const leavingEls = els.board.querySelectorAll(".leaving");
+          const enteringEls = els.board.querySelectorAll(".entering");
+          for (let i = 0; i < leavingEls.length; i++) leavingEls[i].classList.add("out");
+          for (let i = 0; i < enteringEls.length; i++) enteringEls[i].classList.add("in");
+        });
+      });
+    }
+  }
+
+  function bottleLabel(layers, index) {
+    if (!layers.length) return "空瓶子 " + (index + 1);
+    return "瓶子 " + (index + 1) + "，" + layers.length + " 层";
+  }
+
+  function onBottleClick(index) {
+    if (animating || won) return;
+
+    if (selected === null) {
+      if (!bottles[index].length) {
+        shake(index);
+        return;
+      }
+      selected = index;
+      renderAll();
+      return;
+    }
+
+    if (selected === index) {
+      selected = null;
+      renderAll();
+      return;
+    }
+
+    const from = selected;
+    const to = index;
+    const amount = logic.pourAmount(bottles[from], bottles[to], CAPACITY);
+    if (!amount) {
+      if (bottles[to].length) {
+        selected = to;
+        renderAll();
+      } else {
+        shake(to);
+      }
+      return;
+    }
+
+    const color = logic.topColor(bottles[from]);
+    undoStack.push(logic.cloneBottles(bottles));
+    logic.pourInPlace(bottles[from], bottles[to], CAPACITY);
+    selected = null;
+    animating = true;
+    els.btnUndo.disabled = true;
+    renderAll({ from: from, to: to, color: color, amount: amount });
+
+    window.setTimeout(function () {
+      animating = false;
+      if (logic.isWon(bottles, CAPACITY)) {
+        onWin();
+      } else {
+        renderAll();
+      }
+    }, ANIM_MS);
+  }
+
+  function shake(index) {
+    const wrap = els.board.querySelector('.bottle-wrap[data-index="' + index + '"]');
+    if (!wrap) return;
+    wrap.classList.remove("shake");
+    void wrap.offsetWidth;
+    wrap.classList.add("shake");
+    wrap.addEventListener(
+      "animationend",
+      function () {
+        wrap.classList.remove("shake");
+      },
+      { once: true }
+    );
+  }
+
+  function onWin() {
+    won = true;
+    markCompleted(levelIndex + 1);
+    if (levelIndex < LEVELS.length - 1) {
+      progress.current = levelIndex + 1;
+    }
+    saveProgress();
+    const last = levelIndex === LEVELS.length - 1;
+    els.winTitle.textContent = last ? "恭喜通关！" : "过关了！";
+    els.winText.textContent = last
+      ? "你已完成全部 30 关"
+      : "第 " + (levelIndex + 1) + " 关完成";
+    els.btnNext.hidden = last;
+    els.btnNext.textContent = "下一关";
+    els.btnWinLevels.textContent = last ? "选择关卡" : "关卡";
+    renderAll();
+    showOverlay(els.winOverlay);
+  }
+
+  function undo() {
+    if (animating || won || !undoStack.length) return;
+    bottles = undoStack.pop();
+    selected = null;
+    renderAll();
+  }
+
+  function restart() {
+    if (animating) return;
+    bottles = logic.cloneBottles(initial);
+    selected = null;
+    undoStack = [];
+    won = false;
+    hideOverlay(els.winOverlay);
+    renderAll();
+  }
+
+  function openLevelSelect() {
+    if (animating) return;
+    renderLevelGrid();
+    showOverlay(els.levelsOverlay);
+  }
+
+  function renderLevelGrid() {
+    els.levelGrid.innerHTML = "";
+    for (let i = 0; i < LEVELS.length; i++) {
+      const levelNo = i + 1;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const unlocked = isUnlocked(levelNo);
+      const done = isCompleted(levelNo);
+      btn.className = "lvl";
+      if (!unlocked) btn.classList.add("locked");
+      else if (i === levelIndex) btn.classList.add("current");
+      else if (done) btn.classList.add("done");
+      btn.textContent = String(levelNo);
+      btn.disabled = !unlocked;
+      btn.setAttribute("aria-label", "第 " + levelNo + " 关" + (unlocked ? "" : "（未解锁）") + (done ? "（已完成）" : ""));
+      if (unlocked) {
+        btn.addEventListener("click", function () {
+          startLevel(i);
+        });
+      }
+      els.levelGrid.appendChild(btn);
+    }
+  }
+
+  function nextLevel() {
+    if (levelIndex < LEVELS.length - 1) {
+      startLevel(levelIndex + 1);
+    }
+  }
+
+  els.btnUndo.addEventListener("click", undo);
+  els.btnRestart.addEventListener("click", restart);
+  els.btnLevels.addEventListener("click", openLevelSelect);
+  els.btnNext.addEventListener("click", nextLevel);
+  els.btnWinLevels.addEventListener("click", function () {
+    hideOverlay(els.winOverlay);
+    openLevelSelect();
+  });
+  els.btnBack.addEventListener("click", function () {
+    hideOverlay(els.levelsOverlay);
+  });
+
+  els.winOverlay.addEventListener("click", function (ev) {
+    if (ev.target === els.winOverlay) hideOverlay(els.winOverlay);
+  });
+  els.levelsOverlay.addEventListener("click", function (ev) {
+    if (ev.target === els.levelsOverlay) hideOverlay(els.levelsOverlay);
+  });
+
+  if (!LEVELS || !logic) {
+    document.body.innerHTML = "<p style='padding:24px'>游戏文件未能正确加载。</p>";
+    return;
+  }
+
+  progress = loadProgress();
+  startLevel(progress.current, { skipSave: true });
+})();
+
+</script>
+</body>
+</html>
